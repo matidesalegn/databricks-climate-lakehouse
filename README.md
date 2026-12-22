@@ -7,6 +7,11 @@ schemas, grants and lineage, an MLflow-tracked rainfall forecast registered in U
 and an AI/BI dashboard. Everything is one Databricks Asset Bundle and runs on the free tier
 (Databricks Free Edition, serverless only).
 
+![Walkthrough](docs/images/walkthrough.gif)
+
+[Watch the 1080p walkthrough (MP4)](docs/video/walkthrough.mp4). It is a captioned slideshow made
+from screenshots of the Databricks workspace and figures from this README, not a screen recording.
+
 ```
 databricks bundle deploy -t dev     # schemas, volume, pipeline, job, model, dashboard
 databricks bundle run ghcn_refresh  # land -> pipeline -> MERGE -> train
