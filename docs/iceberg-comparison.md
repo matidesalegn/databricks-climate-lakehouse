@@ -1,10 +1,10 @@
-# Same data, two lakehouses: Databricks versus the open-source Iceberg build
+# Same data, two lakehouses: Databricks versus an open-source Iceberg build
 
-Both projects turn NOAA GHCN-Daily into tested monthly rainfall and temperature tables for
-Africa. [`africa-climate-lakehouse`](../../africa-climate-lakehouse) builds it from open-source
-parts (Spark, Iceberg, Polaris, SeaweedFS, Trino, dbt, Airflow) on one machine; this project
-builds it on Databricks Free Edition. The goal of doing it twice was to see which problems the
-platform solves for you and which ones stay yours.
+I turned NOAA GHCN-Daily into tested monthly rainfall and temperature tables for Africa twice:
+first from open-source parts (Spark, Iceberg, Polaris, SeaweedFS, Trino, dbt, Airflow) on one
+machine, then here on Databricks Free Edition. The open-source code is not part of this
+repository, so read its column below as my notes from that build. The goal of doing it
+twice was to see which problems the platform solves for you and which ones stay yours.
 
 | Concern | Open-source Iceberg build | Databricks build |
 |---|---|---|
@@ -14,7 +14,7 @@ platform solves for you and which ones stay yours.
 | Data quality | Python checks plus a quality gate that fails the job; quarantine table | Lakeflow expectations (drop, warn, fail) recorded in the event log; quarantine table with the broken rule names |
 | Gold | Spark job, `MERGE` on a row hash, merge-on-read | Materialized views recomputed by the pipeline; a job `MERGE`s them into a serving table on a row hash |
 | Change propagation | Iceberg snapshots, read by diffing | Delta change data feed with a stored consumer offset |
-| Exact re-runs | Decimal sums (double sums changed 12 of 16,002 rows on a re-run) | Same lesson applied from the start: decimal sums and means |
+| Exact re-runs | Decimal sums (double sums changed 12 of 16,002 rows on a re-run) | Same mistake, then the same fix: decimal sums and means after the first run moved 2,733 station-months once, and re-runs changed nothing |
 | Catalogue and access | Polaris REST catalog, Trino roles | Unity Catalog: two schemas, grants declared in the bundle, automatic lineage |
 | Serving | Trino SQL, dbt marts and tests | Databricks SQL views, AI/BI dashboard |
 | ML | Not in scope | MLflow tracking, model registered in Unity Catalog with a `champion` alias |

@@ -1,7 +1,7 @@
 # Databricks climate lakehouse
 
-The NOAA GHCN-Daily Africa data from my [Iceberg lakehouse](../africa-climate-lakehouse), rebuilt
-on Databricks: Auto Loader ingestion, a Lakeflow declarative pipeline with expectations and a
+NOAA GHCN-Daily weather records for African stations, as a lakehouse on Databricks: Auto Loader
+ingestion, a Lakeflow declarative pipeline with expectations and a
 quarantine table, a Delta `MERGE` into a serving table with change data feed, Unity Catalog
 schemas, grants and lineage, an MLflow-tracked rainfall forecast registered in Unity Catalog,
 and an AI/BI dashboard. Everything is one Databricks Asset Bundle and runs on the free tier
@@ -188,8 +188,9 @@ make install && make test && make lint
 
 19 unit tests cover the quality rules (silver and quarantine are exact complements), the
 transforms (exact, order-independent monthly sums), the landing manifest logic, the `MERGE` statement and the
-forecast features and splits. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs
-ruff and pytest.
+forecast features and splits. They pass locally, and ruff is clean. The CI workflow
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) is set up to run both; it has not run on
+GitHub yet.
 
 [`scripts/run_report.sql`](scripts/run_report.sql) prints row counts per layer, quarantine reasons
 and the landing and publish run logs.
@@ -199,9 +200,9 @@ and the landing and publish run logs.
 - [docs/decisions.md](docs/decisions.md): why per-station files with ETags, Auto CDC instead of
   append, null-safe rules, two schemas, a job-owned `MERGE` with change data feed, and how the
   forecast is evaluated.
-- [docs/iceberg-comparison.md](docs/iceberg-comparison.md): the same data on Iceberg, Polaris,
-  Spark, Trino and dbt next to this build, with what the platform took off my hands and what
-  stayed my problem.
+- [docs/iceberg-comparison.md](docs/iceberg-comparison.md): this build next to one I
+  made on open-source parts (Iceberg, Polaris, Spark, Trino and dbt), with what the platform took
+  off my hands and what stayed my problem. The open-source code is not part of this repository.
 
 ## Data and licence
 
