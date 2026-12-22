@@ -1,0 +1,75 @@
+# One job runs the whole refresh: land changed NOAA files -> pipeline -> MERGE into serving
+# (with change data feed) -> retrain and register the forecast. Serverless tasks only.
+resources:
+  jobs:
+    ghcn_refresh:
+      name: ghcn-africa-refresh
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      # NOAA updates GHCN-Daily every day. Paused by default to respect Free Edition quotas.
+      schedule:
+        quartz_cron_expression: "0 30 6 * * ?"
+        timezone_id: Africa/Addis_Ababa
+        pause_status: PAUSED
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: serving_schema
+          default: ${var.serving_schema}
+        # Job scripts import the shared climate_dbx package from here (no wheel build needed).
+        - name: code_root
+          default: ${workspace.file_path}/src
+      environments:
+        - environment_key: base
+          spec:
+            environment_version: "4"
+        - environment_key: ml
+          spec:
+            environment_version: "4"
+            dependencies:
+              - scikit-learn==1.6.1
+              - mlflow==3.1.1
+      tasks:
+        - task_key: land_ghcn
+          environment_key: base
+          spark_python_task:
+            python_file: ../src/jobs/land_ghcn.py
+            parameters:
+              - --code-root={{job.parameters.code_root}}
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --min-last-year=${var.min_last_year}
+              - --max-stations=${var.max_stations}
+
+        - task_key: refresh_pipeline
+          depends_on: [{task_key: land_ghcn}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.ghcn_lakehouse.id}
+            full_refresh: false
+
+        - task_key: publish_serving
+          depends_on: [{task_key: refresh_pipeline}]
+          environment_key: base
+          spark_python_task:
+            python_file: ../src/jobs/publish_serving.py
+            parameters:
+              - --code-root={{job.parameters.code_root}}
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --serving-schema={{job.parameters.serving_schema}}
+
+        - task_key: train_forecast
+          depends_on: [{task_key: publish_serving}]
+          environment_key: ml
+          spark_python_task:
+            python_file: ../src/jobs/train_forecast.py
+            parameters:
+              - --code-root={{job.parameters.code_root}}
+              - --catalog={{job.parameters.catalog}}
+              - --serving-schema={{job.parameters.serving_schema}}
+              - --experiment=/Users/${workspace.current_user.userName}/ghcn-rainfall-forecast
+
+      tags:
+        project: databricks-climate-lakehouse

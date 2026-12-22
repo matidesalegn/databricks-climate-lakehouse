@@ -1,0 +1,43 @@
+# Databricks Asset Bundle: GHCN-Daily Africa climate lakehouse.
+#
+#   databricks bundle validate
+#   databricks bundle deploy  -t dev
+#   databricks bundle run ghcn_refresh -t dev
+#
+# Designed for Databricks Free Edition (serverless only, one SQL warehouse); runs unchanged
+# on any Unity Catalog workspace.
+bundle:
+  name: databricks-climate-lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog (Free Edition gives you `workspace`)
+    default: workspace
+  schema:
+    description: Engineering schema (bronze, silver, gold, ops); not granted to analysts
+    default: ghcn_africa
+  serving_schema:
+    description: Serving schema (curated tables, views, model); granted read-only to analysts
+    default: ghcn_africa_serving
+  analyst_principal:
+    description: Group that gets read-only access to the serving schema
+    default: account users
+  min_last_year:
+    description: Land stations that reported PRCP, TMAX or TMIN in or after this year
+    default: "1991"
+  max_stations:
+    description: Cap on stations to land (0 = all). Use e.g. 50 for a quick sample run.
+    default: "0"
+  warehouse_id:
+    description: SQL warehouse for the dashboard
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

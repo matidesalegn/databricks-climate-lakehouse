@@ -1,0 +1,20 @@
+# Lakeflow Spark Declarative Pipeline: Auto Loader bronze -> Auto CDC silver (+ quarantine) -> gold.
+resources:
+  pipelines:
+    ghcn_lakehouse:
+      name: ghcn-africa-lakehouse
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.engineering.name}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      # root_path is added to sys.path, so pipeline files can import the shared climate_dbx package.
+      root_path: ../src
+      libraries:
+        - glob:
+            include: ../src/pipeline/**
+      configuration:
+        ghcn.landing_path: /Volumes/${var.catalog}/${var.schema}/landing/ghcn
+        ghcn.min_date: "1991-01-01"
+      tags:
+        project: databricks-climate-lakehouse

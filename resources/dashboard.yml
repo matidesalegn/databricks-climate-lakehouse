@@ -1,0 +1,9 @@
+resources:
+  dashboards:
+    climate_dashboard:
+      display_name: GHCN-Daily Africa rainfall
+      file_path: ../src/dashboards/ghcn_africa_climate.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.serving_schema}
+      embed_credentials: false

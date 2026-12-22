@@ -1,0 +1,1127 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpi",
+      "displayName": "Serving table summary",
+      "queryLines": [
+        "SELECT count(DISTINCT station_id) AS stations,\n",
+        "       count(DISTINCT country_code) AS countries,\n",
+        "       count(*) AS station_months,\n",
+        "       avg(CASE WHEN prcp_completeness >= 0.8 THEN 1.0 ELSE 0.0 END) AS share_complete\n",
+        "FROM station_month_climate\n"
+      ]
+    },
+    {
+      "name": "ds_country_month",
+      "displayName": "Country-month rainfall",
+      "queryLines": [
+        "SELECT country_name, month_start, year, month, mean_station_prcp_mm, complete_stations\n",
+        "FROM v_country_month\n",
+        "ORDER BY month_start\n"
+      ]
+    },
+    {
+      "name": "ds_coverage",
+      "displayName": "Station coverage",
+      "queryLines": [
+        "SELECT station_id, station_name, country_name, latitude, longitude,\n",
+        "       first_year, last_year, months_reported, share_complete\n",
+        "FROM v_station_coverage\n",
+        "ORDER BY months_reported DESC\n"
+      ]
+    },
+    {
+      "name": "ds_forecast",
+      "displayName": "Forecast test months",
+      "queryLines": [
+        "SELECT p.station_id, c.station_name, c.country_name, make_date(p.year, p.month, 1) AS month_start,\n",
+        "       p.month, p.observed_mm, p.forecast_mm, p.climatology_mm, p.persistence_mm,\n",
+        "       abs(p.forecast_mm - p.observed_mm) AS model_abs_error_mm,\n",
+        "       abs(p.climatology_mm - p.observed_mm) AS climatology_abs_error_mm,\n",
+        "       p.model_version\n",
+        "FROM rainfall_forecast_test_predictions p\n",
+        "JOIN v_station_coverage c USING (station_id)\n",
+        "ORDER BY month_start\n"
+      ]
+    },
+    {
+      "name": "ds_forecast_kpi",
+      "displayName": "Forecast skill",
+      "queryLines": [
+        "SELECT avg(abs(forecast_mm - observed_mm)) AS model_mae_mm,\n",
+        "       avg(abs(climatology_mm - observed_mm)) AS climatology_mae_mm,\n",
+        "       1 - avg(abs(forecast_mm - observed_mm)) / avg(abs(climatology_mm - observed_mm)) AS skill_vs_climatology,\n",
+        "       count(*) AS test_rows,\n",
+        "       max(model_version) AS model_version\n",
+        "FROM rainfall_forecast_test_predictions\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Rainfall and coverage",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# GHCN-Daily Africa: monthly rainfall from the lakehouse\n",
+                "Served from `station_month_climate`, which a Delta MERGE keeps in step with the Lakeflow gold layer. Rainfall averages use only station-months with at least 80% of days reported. Source: NOAA GHCN-Daily (public domain)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-stations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "stations",
+                      "expression": "`stations`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "stations",
+                  "displayName": "Stations",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Stations",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-countries",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "countries",
+                      "expression": "`countries`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "countries",
+                  "displayName": "Countries",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Countries",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-station-months",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "station_months",
+                      "expression": "`station_months`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "station_months",
+                  "displayName": "Station-months",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Station-months",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-complete",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "share_complete",
+                      "expression": "`share_complete`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "share_complete",
+                  "displayName": "Complete station-months",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Complete station-months",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_country",
+            "queries": [
+              {
+                "name": "q_country_trend",
+                "query": {
+                  "datasetName": "ds_country_month",
+                  "fields": [
+                    {
+                      "name": "country_name",
+                      "expression": "`country_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_country_coverage",
+                "query": {
+                  "datasetName": "ds_coverage",
+                  "fields": [
+                    {
+                      "name": "country_name",
+                      "expression": "`country_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "country_name",
+                    "displayName": "Country",
+                    "queryName": "q_country_trend"
+                  },
+                  {
+                    "fieldName": "country_name",
+                    "displayName": "Country",
+                    "queryName": "q_country_coverage"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Kenya"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Country"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter-note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Pick a country to filter every chart, the map and the table below."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 5,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "seasonal-cycle",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_country_month",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "avg(mean_station_prcp_mm)",
+                      "expression": "AVG(`mean_station_prcp_mm`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Calendar month"
+                },
+                "y": {
+                  "fieldName": "avg(mean_station_prcp_mm)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Mean rainfall (mm)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rainy seasons: mean rainfall by calendar month",
+                "showDescription": true,
+                "description": "All years, complete station-months only"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "stations-per-month",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_country_month",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "max(complete_stations)",
+                      "expression": "MAX(`complete_stations`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Year"
+                },
+                "y": {
+                  "fieldName": "max(complete_stations)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Complete stations (best month)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "How many stations report a full month"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "country-trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_country_month",
+                  "fields": [
+                    {
+                      "name": "month_start",
+                      "expression": "`month_start`"
+                    },
+                    {
+                      "name": "avg(mean_station_prcp_mm)",
+                      "expression": "AVG(`mean_station_prcp_mm`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "month_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Month"
+                },
+                "y": {
+                  "fieldName": "avg(mean_station_prcp_mm)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Mean station rainfall (mm)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly rainfall, mean of complete stations",
+                "showDescription": true,
+                "description": "Station-months with at least 80% of days reported"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "station-map",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_coverage",
+                  "fields": [
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "station_name",
+                      "expression": "`station_name`"
+                    },
+                    {
+                      "name": "share_complete",
+                      "expression": "`share_complete`"
+                    },
+                    {
+                      "name": "months_reported",
+                      "expression": "`months_reported`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "mark": {
+                "opacity": 0.75
+              },
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "share_complete",
+                  "displayName": "Share of complete months",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {
+                        "start": "#F2C14E",
+                        "end": "#1B6E8C"
+                      }
+                    }
+                  }
+                },
+                "size": {
+                  "fieldName": "months_reported",
+                  "displayName": "Months reported",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stations: colour is share of complete months since 1991"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 7,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "coverage-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_coverage",
+                  "fields": [
+                    {
+                      "name": "station_name",
+                      "expression": "`station_name`"
+                    },
+                    {
+                      "name": "station_id",
+                      "expression": "`station_id`"
+                    },
+                    {
+                      "name": "first_year",
+                      "expression": "`first_year`"
+                    },
+                    {
+                      "name": "last_year",
+                      "expression": "`last_year`"
+                    },
+                    {
+                      "name": "months_reported",
+                      "expression": "`months_reported`"
+                    },
+                    {
+                      "name": "share_complete",
+                      "expression": "`share_complete`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "station_name",
+                    "displayName": "Station"
+                  },
+                  {
+                    "fieldName": "station_id",
+                    "displayName": "GHCN ID"
+                  },
+                  {
+                    "fieldName": "first_year",
+                    "displayName": "From"
+                  },
+                  {
+                    "fieldName": "last_year",
+                    "displayName": "To"
+                  },
+                  {
+                    "fieldName": "months_reported",
+                    "displayName": "Months"
+                  },
+                  {
+                    "fieldName": "share_complete",
+                    "displayName": "Complete",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Station coverage"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 18,
+            "width": 5,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "forecast",
+      "displayName": "Rainfall forecast",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "fc-header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# One-month-ahead rainfall forecast\n",
+                "Gradient-boosted model tracked in MLflow and registered in Unity Catalog. Trained on months up to 2016, tuned on 2017-2020, scored here on 2021 onward. Skill = 1 - model MAE / climatology MAE."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-model-mae",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast_kpi",
+                  "fields": [
+                    {
+                      "name": "model_mae_mm",
+                      "expression": "`model_mae_mm`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "model_mae_mm",
+                  "displayName": "Model MAE",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "formatTemplate": "{{ @formatted }} mm"
+                }
+              },
+              "frame": {
+                "title": "Model MAE",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-clim-mae",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast_kpi",
+                  "fields": [
+                    {
+                      "name": "climatology_mae_mm",
+                      "expression": "`climatology_mae_mm`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "climatology_mae_mm",
+                  "displayName": "Climatology MAE",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "formatTemplate": "{{ @formatted }} mm"
+                }
+              },
+              "frame": {
+                "title": "Climatology MAE",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-skill",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast_kpi",
+                  "fields": [
+                    {
+                      "name": "skill_vs_climatology",
+                      "expression": "`skill_vs_climatology`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "skill_vs_climatology",
+                  "displayName": "Skill vs climatology",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Skill vs climatology",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-model-version",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast_kpi",
+                  "fields": [
+                    {
+                      "name": "model_version",
+                      "expression": "`model_version`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "model_version",
+                  "displayName": "Registered model version",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Registered model version",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_forecast_country",
+            "queries": [
+              {
+                "name": "q_fc_country",
+                "query": {
+                  "datasetName": "ds_forecast",
+                  "fields": [
+                    {
+                      "name": "country_name",
+                      "expression": "`country_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "country_name",
+                    "displayName": "Country",
+                    "queryName": "q_fc_country"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Country"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fc-note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "The counters cover every test month; the filter narrows the charts."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 5,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "forecast-vs-observed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast",
+                  "fields": [
+                    {
+                      "name": "month_start",
+                      "expression": "`month_start`"
+                    },
+                    {
+                      "name": "avg(observed_mm)",
+                      "expression": "AVG(`observed_mm`)"
+                    },
+                    {
+                      "name": "avg(forecast_mm)",
+                      "expression": "AVG(`forecast_mm`)"
+                    },
+                    {
+                      "name": "avg(climatology_mm)",
+                      "expression": "AVG(`climatology_mm`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "month_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Month"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "avg(observed_mm)",
+                      "displayName": "Observed"
+                    },
+                    {
+                      "fieldName": "avg(forecast_mm)",
+                      "displayName": "Model forecast"
+                    },
+                    {
+                      "fieldName": "avg(climatology_mm)",
+                      "displayName": "Climatology (training-years mean)"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Held-out months: observed vs one-month-ahead forecast (mm)",
+                "showDescription": true,
+                "description": "Mean over the stations selected by the filter"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 8,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "error-by-calendar-month",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "avg(model_abs_error_mm)",
+                      "expression": "AVG(`model_abs_error_mm`)"
+                    },
+                    {
+                      "name": "avg(climatology_abs_error_mm)",
+                      "expression": "AVG(`climatology_abs_error_mm`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "layout": "group"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Calendar month"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "avg(model_abs_error_mm)",
+                      "displayName": "Model MAE"
+                    },
+                    {
+                      "fieldName": "avg(climatology_abs_error_mm)",
+                      "displayName": "Climatology MAE"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Mean absolute error by calendar month (mm)"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}
