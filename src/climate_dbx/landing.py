@@ -61,10 +61,13 @@ class RemoteFile:
     size: int
 
 
-def plan_downloads(remote: Iterable[RemoteFile], manifest: Mapping[str, str]) -> list[RemoteFile]:
-    """Files whose ETag differs from the one recorded at the last landing (or never landed).
+def plan_downloads(remote: Iterable[RemoteFile], manifest: Mapping[str, tuple[str, int]]) -> list[RemoteFile]:
+    """Files whose (ETag, size) differs from the one recorded at the last landing (or never landed).
+
+    The size counts because the manifest holds the bytes that arrived: a file cut off by an earlier
+    version of the job has the right ETag and too few bytes, and is fetched again.
 
     Re-running with nothing new upstream returns an empty list, so the job is idempotent and
     Auto Loader only ever sees new file versions.
     """
-    return [f for f in remote if manifest.get(f.station_id) != f.etag]
+    return [f for f in remote if manifest.get(f.station_id) != (f.etag, f.size)]

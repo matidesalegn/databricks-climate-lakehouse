@@ -183,16 +183,16 @@ dashboard.
 # laptop
 databricks auth login --host https://<your-workspace>
 make deploy            # validate + deploy
-make run               # full refresh job
+make run               # deploy, then the full refresh job
 make sample            # 50-station run for a quick look
 make destroy           # remove everything the bundle created, tables included
 
-# tests (local Spark 4.2, Java 17)
+# tests (local Spark 4.2, Java 17; on a new Ubuntu: sudo apt install make python3-venv openjdk-17-jre-headless)
 make install && make test && make lint
 ```
 
-19 unit tests cover the quality rules (silver and quarantine are exact complements), the
-transforms (exact, order-independent monthly sums), the landing manifest logic, the `MERGE` statement and the
+24 unit tests cover the quality rules (silver and quarantine are exact complements), the
+transforms (exact, order-independent monthly sums), the landing manifest logic, cut-off downloads, the `MERGE` statement, the change log and the
 forecast features and splits. They pass locally, and ruff is clean. The CI workflow
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) is set up to run both; it has not run on
 GitHub yet.

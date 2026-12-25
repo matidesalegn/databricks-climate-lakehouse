@@ -1,9 +1,11 @@
 """Publish gold station-months to the serving schema with a Delta MERGE, then consume the
-table's change data feed into an append-only change log.
+table's change data feed into a change log.
 
 * MERGE updates a row only when its content hash changed, so a re-run on unchanged gold
   rewrites nothing and commits no new version.
-* The change log consumer stores the last version it read, so it processes each commit once.
+* The change log consumer stores the last version it read. The log rows and that offset are two
+  separate commits, so a run that dies between them reads the same versions again; the write
+  replaces those versions instead of appending, and each change still appears once.
 """
 
 from __future__ import annotations
@@ -41,6 +43,11 @@ def merge_sql(target: str, source: str) -> str:
         WHEN MATCHED AND t.row_hash <> s.row_hash THEN UPDATE SET {sets}
         WHEN NOT MATCHED THEN INSERT ({cols}) VALUES ({vals})
         WHEN NOT MATCHED BY SOURCE THEN DELETE"""
+
+
+def write_changes(cdf, table: str, start: int) -> None:
+    """Put the changes from version `start` on into the log, replacing any from an interrupted run."""
+    cdf.write.mode("overwrite").option("replaceWhere", f"commit_version >= {start}").saveAsTable(table)
 
 
 def main(argv=None) -> None:
@@ -111,7 +118,7 @@ def main(argv=None) -> None:
                 WHERE _change_type IN ('insert', 'update_postimage', 'delete')"""
         )
         changes = cdf.count()
-        cdf.write.mode("append").saveAsTable(f"{srv}.station_month_change_log")
+        write_changes(cdf, f"{srv}.station_month_change_log", start)
         spark.sql(
             f"""MERGE INTO {eng}.ops_cdf_offsets t
                 USING (SELECT 'change_log' AS consumer, '{target}' AS source_table, {latest} AS last_version) s

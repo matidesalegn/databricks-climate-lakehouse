@@ -8,7 +8,8 @@ GHCN-Daily is published three ways: one file per year (every station worldwide),
 station (its whole history), and a superset archive. Africa is under 2% of the world's
 stations, so the per-year files would download and parse about 50 times more data than needed.
 The landing job selects African stations from NOAA's inventory, asks the bucket for each file's
-ETag, and downloads only files whose ETag differs from the manifest table. Each run writes to a
+ETag and size, and downloads only files that differ from the manifest table. The manifest holds
+the bytes that arrived, so a file that was cut off is fetched again. Each run writes to a
 new batch folder, so Auto Loader sees each file version exactly once and never needs
 `allowOverwrites`. A run with nothing new upstream lands zero files.
 
@@ -42,8 +43,9 @@ Pipeline materialized views are owned and rewritten by the pipeline. The serving
 owned by the publish job and updated with `MERGE ... WHEN MATCHED AND hash differs`, so
 unchanged rows are never rewritten and a re-run commits nothing. Change data feed on that table
 lets downstream consumers process only what changed; the job's own consumer stores the last
-version it read in `ops_cdf_offsets` and appends inserts, updates and deletes to
-`station_month_change_log`.
+version it read in `ops_cdf_offsets` and writes inserts, updates and deletes to
+`station_month_change_log`. The log and the offset are two commits, so the write replaces the
+versions it is about to add: a run that stops between the two does not log a change twice.
 
 The hash only stays stable if gold is computed exactly. Monthly sums and means are taken as
 `DECIMAL` over GHCN's tenths and rounded before they are cast back to `DOUBLE`; double sums
