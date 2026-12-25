@@ -31,21 +31,29 @@ def parse_args(argv=None):
 
 
 def fetch(url: str, target: str, retries: int = 4) -> int:
-    """Download url to target via a local temp file (no partial files in the volume)."""
+    """Download url to target via a local temp file (no partial files in the volume).
+
+    `copyfileobj` does not notice a connection that closes early, so the byte count is compared with
+    the length the server announced. Without that, a cut-off file would land and its ETag would go in
+    the manifest, and the station would never be downloaded again until NOAA changed it.
+    """
     os.makedirs(os.path.dirname(target), exist_ok=True)
     for attempt in range(1, retries + 1):
-        try:
-            with tempfile.NamedTemporaryFile(delete=False) as tmp:
-                with urllib.request.urlopen(url, timeout=120) as resp:  # noqa: S310 (fixed https host)
-                    shutil.copyfileobj(resp, tmp, length=1 << 20)
-            size = os.path.getsize(tmp.name)
-            shutil.copyfile(tmp.name, target)
-            os.unlink(tmp.name)
-            return size
-        except (urllib.error.URLError, OSError):
-            if attempt == retries:
-                raise
-            time.sleep(2**attempt)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            part = os.path.join(tmp_dir, "part")
+            try:
+                with urllib.request.urlopen(url, timeout=120) as resp, open(part, "wb") as out:  # noqa: S310 (fixed https host)
+                    expected = resp.headers.get("Content-Length")
+                    shutil.copyfileobj(resp, out, length=1 << 20)
+                size = os.path.getsize(part)
+                if expected is not None and size != int(expected):
+                    raise OSError(f"{url}: got {size} of {expected} bytes")
+                shutil.copyfile(part, target)
+                return size
+            except OSError:  # URLError is an OSError too
+                if attempt == retries:
+                    raise
+        time.sleep(2**attempt)
     return 0
 
 
@@ -96,7 +104,7 @@ def main(argv=None) -> None:
               station_id STRING NOT NULL, etag STRING, size_bytes BIGINT, landed_path STRING, landed_at TIMESTAMP)
             COMMENT 'Last landed NOAA file version per station (drives incremental landing)'"""
     )
-    manifest = {r.station_id: r.etag for r in spark.table(f"{fq}.ops_landing_manifest").collect()}
+    manifest = {r.station_id: (r.etag, r.size_bytes) for r in spark.table(f"{fq}.ops_landing_manifest").collect()}
     todo = plan_downloads(remote, manifest)
     print(f"{len(remote)} files upstream, {len(todo)} new or changed since the last run")
 

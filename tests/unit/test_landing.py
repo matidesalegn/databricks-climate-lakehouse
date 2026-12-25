@@ -19,8 +19,13 @@ def test_select_african_recent_stations_sorted_and_capped():
 
 def test_plan_downloads_only_new_or_changed():
     remote = [RemoteFile("A", "e1", 10), RemoteFile("B", "e2", 20), RemoteFile("C", "e3", 30)]
-    assert plan_downloads(remote, {"A": "e1", "B": "old"}) == remote[1:]
-    assert plan_downloads(remote, {"A": "e1", "B": "e2", "C": "e3"}) == []
+    assert plan_downloads(remote, {"A": ("e1", 10), "B": ("old", 20)}) == remote[1:]
+    assert plan_downloads(remote, {"A": ("e1", 10), "B": ("e2", 20), "C": ("e3", 30)}) == []
+
+
+def test_a_file_that_landed_short_is_fetched_again():
+    remote = [RemoteFile("A", "e1", 10), RemoteFile("B", "e2", 20)]
+    assert plan_downloads(remote, {"A": ("e1", 10), "B": ("e2", 7)}) == remote[1:]
 
 
 def test_station_url():
